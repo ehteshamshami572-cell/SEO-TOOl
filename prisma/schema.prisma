@@ -82,6 +82,9 @@ model Finding {
   elementSelector String?
   evidence        String?         // JSON context
   confidence      String          @default("high")
+  verificationStatus String       @default("VERIFIED") // VERIFIED, COULD_NOT_VERIFY, INCONCLUSIVE
+  revenueImpact   String          @default("medium")   // critical, high, medium, low
+  revenueScore    Int             @default(50)
   status          String          @default("open") // open, in_progress, fixed, ignored
   createdAt       DateTime        @default(now())
 
@@ -92,6 +95,7 @@ model Finding {
   @@index([ruleId])
   @@index([category])
   @@index([severity])
+  @@index([revenueImpact])
   @@index([status])
 }
 

@@ -11,12 +11,14 @@ export class ReportExporter {
   /**
    * Generates RFC 4180 compliant CSV string of findings
    */
-  public static exportAsCsv(findings: Array<Record<string, unknown>>): string {
+  public static exportAsCsv(findings: Array<Record<string, unknown> | AuditFinding>): string {
     const headers = [
       "ID",
       "Rule ID",
       "Category",
       "Severity",
+      "Revenue Impact",
+      "Verification Status",
       "Title",
       "Affected URL",
       "Template",
@@ -32,11 +34,13 @@ export class ReportExporter {
       return `"${str}"`;
     };
 
-    const rows = findings.map((f) => [
+    const rows = findings.map((f: any) => [
       escapeCsvField(f.id),
       escapeCsvField(f.ruleId),
       escapeCsvField(f.category),
       escapeCsvField(f.severity),
+      escapeCsvField(f.revenueImpact || "medium"),
+      escapeCsvField(f.verificationStatus || "VERIFIED"),
       escapeCsvField(f.title),
       escapeCsvField(f.url || f.affectedUrl),
       escapeCsvField(f.template || f.pageType),

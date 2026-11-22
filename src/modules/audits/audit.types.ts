@@ -33,6 +33,9 @@ export type PageTemplateType =
 
 export type DeviceStrategy = "mobile" | "desktop";
 
+export type VerificationStatus = "VERIFIED" | "COULD_NOT_VERIFY" | "INCONCLUSIVE";
+export type RevenueImpactTier = "critical" | "high" | "medium" | "low";
+
 export interface AuditFinding {
   id?: string;
   ruleId: string;
@@ -48,6 +51,10 @@ export interface AuditFinding {
   elementSelector?: string | null;
   evidence?: Record<string, unknown>;
   confidence: FindingConfidence;
+  verificationStatus?: VerificationStatus;
+  revenueImpact?: RevenueImpactTier;
+  revenueScore?: number;
+  revenueExplanation?: string;
   status?: RemediationStatus;
   createdAt?: string | Date;
 }

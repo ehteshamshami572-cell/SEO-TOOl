@@ -110,13 +110,14 @@ export class AuditOrchestrator {
       let pageSpeedScore: number | undefined;
 
       if (runPageSpeed) {
+        // 1. Homepage Performance
         logger.info("Executing Google PageSpeed evaluation on storefront homepage", { storeUrl });
         const psiResult = await PageSpeedClient.analyze(storeUrl, deviceStrategy);
 
         if (psiResult.isAvailable && psiResult.labMetrics) {
           pageSpeedScore = psiResult.performanceScore;
 
-          // Record PageSpeed metric to DB
+          // Record Homepage PageSpeed metric to DB
           await prisma.pageSpeedMetric.create({
             data: {
               auditId,
@@ -137,11 +138,46 @@ export class AuditOrchestrator {
             },
           });
 
-          // Generate performance findings
-          const perfFindings = PerformanceService.generateFindings(psiResult);
+          // Generate performance findings for homepage
+          const perfFindings = PerformanceService.generateFindings(psiResult, "homepage");
           allFindings.push(...perfFindings);
         } else if (psiResult.errorReason) {
           logger.warn("PageSpeed Insights skipped or unavailable", { reason: psiResult.errorReason });
+        }
+
+        // 2. Product Page Performance (LCP on product pages is where purchases and conversions occur)
+        const productPage = crawlResult.pages.find((p) => p.template === "product");
+        if (productPage && productPage.finalUrl !== storeUrl) {
+          logger.info("Executing Google PageSpeed evaluation on discovered product page", {
+            productUrl: productPage.finalUrl,
+          });
+          const productPsiResult = await PageSpeedClient.analyze(productPage.finalUrl, deviceStrategy);
+
+          if (productPsiResult.isAvailable && productPsiResult.labMetrics) {
+            await prisma.pageSpeedMetric.create({
+              data: {
+                auditId,
+                url: productPage.finalUrl,
+                strategy: deviceStrategy,
+                performanceScore: productPsiResult.performanceScore,
+                fcpMs: productPsiResult.labMetrics.fcpMs,
+                lcpMs: productPsiResult.labMetrics.lcpMs,
+                cls: productPsiResult.labMetrics.cls,
+                tbtMs: productPsiResult.labMetrics.tbtMs,
+                speedIndexMs: productPsiResult.labMetrics.speedIndexMs,
+                fieldLcpMs: productPsiResult.fieldMetrics?.lcpMs,
+                fieldCls: productPsiResult.fieldMetrics?.cls,
+                fieldInpMs: productPsiResult.fieldMetrics?.inpMs,
+                thirdPartyScriptsCount: productPsiResult.diagnostics?.thirdPartyScriptsCount || 0,
+                thirdPartyTransferBytes: productPsiResult.diagnostics?.thirdPartyTransferBytes || 0,
+                rawDiagnostics: JSON.stringify(productPsiResult.diagnostics || {}),
+              },
+            });
+
+            // Generate high-impact performance findings specifically for the product page
+            const productPerfFindings = PerformanceService.generateFindings(productPsiResult, "product");
+            allFindings.push(...productPerfFindings);
+          }
         }
       }
 
@@ -165,7 +201,7 @@ export class AuditOrchestrator {
       const pageMap = new Map<string, string>();
       savedPages.forEach((p) => pageMap.set(p.url, p.id));
 
-      // Persist findings in chunks
+      // Persist findings in chunks with Verification Status & Revenue Impact
       for (const f of deduplicatedFindings) {
         await prisma.finding.create({
           data: {
@@ -184,6 +220,9 @@ export class AuditOrchestrator {
             elementSelector: f.elementSelector,
             evidence: f.evidence ? JSON.stringify(f.evidence) : null,
             confidence: f.confidence,
+            verificationStatus: f.verificationStatus || "VERIFIED",
+            revenueImpact: f.revenueImpact || "medium",
+            revenueScore: f.revenueScore || 50,
             status: "open",
           },
         });

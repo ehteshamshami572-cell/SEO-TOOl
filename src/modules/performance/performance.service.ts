@@ -1,11 +1,12 @@
-import { AuditFinding } from "../audits/audit.types";
+import { AuditFinding, PageTemplateType } from "../audits/audit.types";
 import { PageSpeedResult } from "./pagespeed.client";
+import { RevenueImpactEngine } from "../findings/revenue-impact";
 
 export class PerformanceService {
   /**
    * Generates structured AuditFinding objects from actual PageSpeed results
    */
-  public static generateFindings(result: PageSpeedResult): AuditFinding[] {
+  public static generateFindings(result: PageSpeedResult, template: PageTemplateType = "homepage"): AuditFinding[] {
     const findings: AuditFinding[] = [];
 
     if (!result.isAvailable || !result.labMetrics) {
@@ -26,7 +27,9 @@ export class PerformanceService {
         remediation: "Audit render-blocking scripts, optimize uncompressed Shopify theme assets, and defer non-critical app tags.",
         scoreImpact: 15,
         affectedUrl: url,
+        pageType: template,
         confidence: "high",
+        verificationStatus: "VERIFIED",
         evidence: { performanceScore, strategy },
       });
     }
@@ -39,14 +42,18 @@ export class PerformanceService {
         ruleId: "PERF-LCP-SLOW",
         category: "performance",
         severity: "high",
-        title: `Slow Largest Contentful Paint (${lcpSec}s)`,
+        title: `Slow Largest Contentful Paint (${lcpSec}s) on ${template === "product" ? "Product Page" : "Page"}`,
         description: `LCP measurement is ${lcpSec} seconds (threshold is ≤ 2.5s). Measured via ${fieldMetrics?.lcpMs ? "CrUX Field Data" : "Lighthouse Lab"}.`,
-        impact: "Core Web Vitals failure: Main content takes too long to render on mobile viewports.",
-        remediation: "Preload the primary hero image with `<link rel='preload'>`, avoid lazy-loading above-the-fold banners, and compress hero graphics.",
+        impact: template === "product"
+          ? "CRITICAL CONVERSION IMPACT: Product page LCP directly controls buyer bounce rate. Slow hero image and variant render causes cart abandonment."
+          : "Core Web Vitals failure: Main content takes too long to render on mobile viewports.",
+        remediation: "Preload the primary product hero image with `<link rel='preload'>`, avoid lazy-loading above-the-fold banners, and compress hero graphics.",
         scoreImpact: 10,
         affectedUrl: url,
+        pageType: template,
         confidence: "high",
-        evidence: { lcpMs: effectiveLcpMs, source: fieldMetrics?.lcpMs ? "CrUX" : "Lab" },
+        verificationStatus: "VERIFIED",
+        evidence: { lcpMs: effectiveLcpMs, source: fieldMetrics?.lcpMs ? "CrUX" : "Lab", template },
       });
     }
 
@@ -63,7 +70,9 @@ export class PerformanceService {
         remediation: "Add explicit width and height attributes to banners and images; reserve fixed CSS aspect-ratio placeholders for promotional bars.",
         scoreImpact: 8,
         affectedUrl: url,
+        pageType: template,
         confidence: "high",
+        verificationStatus: "VERIFIED",
         evidence: { cls: effectiveCls, source: fieldMetrics?.cls ? "CrUX" : "Lab" },
       });
     }
@@ -80,7 +89,9 @@ export class PerformanceService {
         remediation: "Defer non-essential Shopify app scripts using `defer` or `type='module'`; remove redundant tracking scripts.",
         scoreImpact: 6,
         affectedUrl: url,
+        pageType: template,
         confidence: "high",
+        verificationStatus: "VERIFIED",
         evidence: { tbtMs: labMetrics.tbtMs },
       });
     }
@@ -98,12 +109,28 @@ export class PerformanceService {
         remediation: "Audit installed Shopify apps, uninstall unused plugins, and consolidate tracking pixels through Google Tag Manager.",
         scoreImpact: 5,
         affectedUrl: url,
+        pageType: template,
         confidence: "medium",
+        verificationStatus: "VERIFIED",
         evidence: {
           scriptCount: diagnostics.thirdPartyScriptsCount,
           transferKb: kb,
         },
       });
+    }
+
+    // Decorate with Revenue Impact Assessment
+    for (const f of findings) {
+      const assessment = RevenueImpactEngine.assess({
+        ruleId: f.ruleId,
+        template,
+        category: f.category,
+        severity: f.severity,
+        url: f.affectedUrl,
+      });
+      f.revenueImpact = assessment.tier;
+      f.revenueScore = assessment.score;
+      f.revenueExplanation = assessment.explanation;
     }
 
     return findings;

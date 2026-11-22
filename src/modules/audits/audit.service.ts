@@ -98,12 +98,22 @@ export class AuditService {
       info: 0,
     };
 
+    const revenueImpactSummary = {
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+    };
+
     const typedFindings: AuditFinding[] = audit.findings.map((f) => ({
       ...f,
       pageType: f.template as PageTemplateType,
       category: f.category as AuditFinding["category"],
       severity: f.severity as AuditFinding["severity"],
       confidence: f.confidence as AuditFinding["confidence"],
+      verificationStatus: f.verificationStatus as AuditFinding["verificationStatus"],
+      revenueImpact: f.revenueImpact as AuditFinding["revenueImpact"],
+      revenueScore: f.revenueScore,
       status: f.status as RemediationStatus,
       affectedUrl: f.url,
       elementSelector: f.elementSelector ?? undefined,
@@ -113,6 +123,10 @@ export class AuditService {
     for (const f of typedFindings) {
       if (f.severity in findingsSummary) {
         findingsSummary[f.severity]++;
+      }
+      const revTier = (f.revenueImpact || "medium") as keyof typeof revenueImpactSummary;
+      if (revTier in revenueImpactSummary) {
+        revenueImpactSummary[revTier]++;
       }
     }
 
@@ -124,9 +138,12 @@ export class AuditService {
 
     return {
       ...audit,
+      findings: typedFindings,
       findingsSummary,
+      revenueImpactSummary,
       templateBreakdown,
       pageSpeed: audit.pageSpeedResults[0] || null,
+      pageSpeedResults: audit.pageSpeedResults || [],
     };
   }
 
@@ -241,11 +258,12 @@ export class AuditService {
     };
 
     // Finding comparison (resolved vs newly introduced)
-    const baseRuleKeys = new Set(base.findings.map((f) => `${f.ruleId}:${f.url}`));
-    const targetRuleKeys = new Set(target.findings.map((f) => `${f.ruleId}:${f.url}`));
+    const getUrl = (f: any) => f.url || f.affectedUrl;
+    const baseRuleKeys = new Set(base.findings.map((f: any) => `${f.ruleId}:${getUrl(f)}`));
+    const targetRuleKeys = new Set(target.findings.map((f: any) => `${f.ruleId}:${getUrl(f)}`));
 
-    const resolved = base.findings.filter((f) => !targetRuleKeys.has(`${f.ruleId}:${f.url}`));
-    const newlyIntroduced = target.findings.filter((f) => !baseRuleKeys.has(`${f.ruleId}:${f.url}`));
+    const resolved = base.findings.filter((f: any) => !targetRuleKeys.has(`${f.ruleId}:${getUrl(f)}`));
+    const newlyIntroduced = target.findings.filter((f: any) => !baseRuleKeys.has(`${f.ruleId}:${getUrl(f)}`));
 
     return {
       base: {

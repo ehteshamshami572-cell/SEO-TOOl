@@ -125,8 +125,13 @@ export default function AuditDetailPage({ params }: PageProps) {
       {/* Overview Score Cards */}
       <AuditOverview audit={audit} />
 
-      {/* PageSpeed & Core Web Vitals */}
-      {audit.runPageSpeed && <PageSpeedDashboard metric={audit.pageSpeed} />}
+      {/* PageSpeed & Core Web Vitals (Homepage + Product Page Conversion LCP) */}
+      {audit.runPageSpeed && (
+        <PageSpeedDashboard
+          metric={audit.pageSpeed}
+          metrics={audit.pageSpeedResults}
+        />
+      )}
 
       {/* Shopify Template Breakdown */}
       {audit.templateBreakdown && (

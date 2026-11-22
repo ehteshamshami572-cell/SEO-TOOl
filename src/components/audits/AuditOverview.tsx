@@ -23,6 +23,12 @@ interface AuditOverviewProps {
       low: number;
       info: number;
     };
+    revenueImpactSummary?: {
+      critical: number;
+      high: number;
+      medium: number;
+      low: number;
+    };
   };
 }
 
@@ -169,10 +175,31 @@ export function AuditOverview({ audit }: AuditOverviewProps) {
         </div>
       </div>
 
+      {/* Commercial Revenue Risk Bar */}
+      {audit.revenueImpactSummary && (
+        <div className="mt-6 pt-5 border-t border-gray-100 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-gray-800 uppercase tracking-wider mr-2">
+            Revenue Impact:
+          </span>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-300">
+            {audit.revenueImpactSummary.critical} Critical Risk ($$$$)
+          </span>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-orange-100 text-orange-800 border border-orange-300">
+            {audit.revenueImpactSummary.high} High Risk ($$$)
+          </span>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+            {audit.revenueImpactSummary.medium} Medium Risk ($$)
+          </span>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300">
+            {audit.revenueImpactSummary.low} Low Risk ($)
+          </span>
+        </div>
+      )}
+
       {/* Severity Breakdown Bar */}
-      <div className="mt-6 pt-5 border-t border-gray-100 flex flex-wrap items-center gap-3">
-        <span className="text-xs font-semibold text-gray-600 uppercase tracking-wider mr-2">
-          Severity Breakdown:
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-2">
+          Technical Severity:
         </span>
         <Badge variant="critical">{audit.findingsSummary.critical} Critical</Badge>
         <Badge variant="high">{audit.findingsSummary.high} High</Badge>
